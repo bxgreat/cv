@@ -116,6 +116,10 @@
     transition: opacity 0.15s ease;
   }
   button:hover { opacity: 0.85; }
+  button[disabled] { opacity: 0.5; cursor: not-allowed; }
+  .status { font-size: 14px; min-height: 20px; }
+  .status.success { color: #16a34a; }
+  .status.error { color: #dc2626; }
   footer { margin-top: 64px; color: var(--muted); font-size: 13px; }
   footer a { color: var(--muted); }
 </style>
@@ -189,6 +193,7 @@
         <textarea id="message" name="message" required></textarea>
       </div>
       <button type="submit">Send</button>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
     </form>
   </section>
 
@@ -214,15 +219,45 @@
   });
 
   const form = document.getElementById('contact');
-  form.addEventListener('submit', (e) => {
+  const status = document.getElementById('status');
+  const submitBtn = form.querySelector('button[type="submit"]');
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = form.name.value.trim();
     const email = form.email.value.trim();
     const message = form.message.value.trim();
-    if (!name || !email || !message) return;
-    const subject = encodeURIComponent(`Hello from ${name}`);
-    const body = encodeURIComponent(`${message}\n\n— ${name} (${email})`);
-    window.location.href = `mailto:bambangfarzardy@gmail.com?subject=${subject}&body=${body}`;
+    if (!name || !email || !message) {
+      status.textContent = 'Please fill in all fields.';
+      status.className = 'status error';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    status.textContent = 'Sending…';
+    status.className = 'status';
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, message })
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        status.textContent = 'Thanks — message sent.';
+        status.className = 'status success';
+        form.reset();
+      } else {
+        status.textContent = data.error || 'Something went wrong.';
+        status.className = 'status error';
+      }
+    } catch (err) {
+      status.textContent = 'Network error. Please try again.';
+      status.className = 'status error';
+    } finally {
+      submitBtn.disabled = false;
+    }
   });
 </script>
 </body>
